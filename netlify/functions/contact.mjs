@@ -194,8 +194,15 @@ export default async (request) => {
 
     auth: {
       user: EMAIL_USER,
-      pass: EMAIL_PASS,
+      // Les mots de passe d'application Google sont affichés avec des espaces :
+      // on les retire pour éviter un échec d'authentification.
+      pass: EMAIL_PASS.replace(/\s+/g, ''),
     },
+
+    // Évite que la fonction reste bloquée si Gmail ne répond pas.
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   })
 
   // ------------------------------------------------
@@ -272,7 +279,20 @@ ${project}
       message: 'Votre message a bien été envoyé.',
     })
   } catch (error) {
-    console.error('Erreur Nodemailer :', error)
+    // Log détaillé (sans données sensibles) pour faciliter le diagnostic
+    // dans les logs de la fonction sur Netlify.
+    console.error('Erreur Nodemailer :', {
+      code: error?.code,
+      responseCode: error?.responseCode,
+      command: error?.command,
+      response: error?.response,
+    })
+
+    if (error?.code === 'EAUTH') {
+      console.error(
+        "Authentification Gmail refusée : EMAIL_PASS doit être un mot de passe d'application Google (16 caractères), pas le mot de passe du compte.",
+      )
+    }
 
     return jsonResponse(500, {
       success: false,
